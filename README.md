@@ -1,0 +1,85 @@
+# Roblox Infinite Train Raid Macro & Live Loot Monitor
+
+A lightweight, external **Windows** automation utility and real-time dashboard built in Python for **Roblox Infinite Train (Hard Raid)** farming.
+
+It automates melee attacks, cooldown-aware `Z` / `X` / `C` skills, cutscene skipping, end-of-raid replay clicking, and automatic loot/drop screenshot archiving — all using standard Windows `SendInput` APIs with **zero memory injection**.
+
+---
+
+## Features
+
+- **Live Dashboard UI (`tkinter`)**
+  - Real-time preview of the Roblox window, current detected state (`IN COMBAT`, `CUTSCENE -> SKIP`, `RAID CLEARED -> REPLAY`, `PAUSED`), raid counter, and live skill cooldown readouts.
+  - Scrollable **Recent Loot & Drops** panel displaying clickable cropped thumbnails of every end-of-raid `LOOT` summary and rare drop banner.
+- **Reliable Roblox UI Clicking**
+  - **Per-Monitor DPI Awareness** (`SetProcessDpiAwareness`) + Roblox client-area relative coordinates (`GetClientRect` + `ClientToScreen`) so clicks stay accurate across any screen resolution, scaling percentage, or windowed/fullscreen mode.
+  - Sends a `1px` relative mouse hover wiggle before clicking so Roblox UI buttons (**SKIP** and **REPLAY**) reliably register hover and click events.
+- **Smart Visual State Detection**
+  - **Cutscene Skip:** Detects the black letterbox bar and bottom-right `SKIP` button and skips automatically.
+  - **End-of-Raid Replay & Loot Capture:** Detects the green `REPLAY` button on the `HARD RAID CLEARED IN` screen, saves a cropped PNG of the `LOOT` bar, increments the raid counter, and clicks `REPLAY`.
+  - **Rare Drop Archiving:** Detects the dark rare-drop banner + glowing item card and saves a timestamped screenshot to `drops/` plus an entry in `drops_log.txt`.
+- **Configurable Skill Cooldowns (`Z`, `X`, `C`)**
+  - Set individual cooldown timers (in seconds) directly from the dashboard so skills are only triggered when ready.
+- **Roblox-Only Focus Safety Guard**
+  - Automatically pauses all mouse/keyboard inputs the moment you `Alt+Tab` away from Roblox, preventing accidental clicks in other applications.
+
+---
+
+## Requirements
+
+- **OS:** Windows 10 / 11
+- **Python:** 3.10+ (includes `tkinter`)
+- **Dependencies:** `Pillow`
+
+---
+
+## Installation
+
+```powershell
+git clone https://github.com/pedrobortolassi/roblox-infinite-train-raid-macro.git
+cd roblox-infinite-train-raid-macro
+pip install -r requirements.txt
+```
+
+---
+
+## Usage
+
+1. Launch Roblox and join the **Infinite Train** raid (recommended: keep the in-game **`AUTO: ON`** toggle enabled so your character walks toward enemies).
+2. Run the dashboard:
+   ```powershell
+   python macro.py
+   ```
+3. Adjust your `Z`, `X`, and `C` skill cooldowns in the dashboard if needed, focus the Roblox window, and press **`F8`** to start.
+
+### Global Hotkeys
+
+| Key | Action |
+| --- | --- |
+| **`F8`** | Start / Stop the macro |
+| **`F7`** | Recalibrate the **SKIP** button position to your current mouse cursor |
+| **`F6`** | Manually capture a loot/drop snapshot right now |
+| **`F9`** | Close the application |
+
+---
+
+## Running Tests
+
+Unit tests validate all visual state detectors (`detect_replay_screen`, `detect_cutscene_skip`, `detect_drop_banner`):
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+---
+
+## Notes & Limitations
+
+- **Background / Unfocused Input:** The Windows Roblox client ignores synthetic background messages (`PostMessage`/`SendMessage`) and requires foreground focus for `SendInput`. For safety, this tool pauses whenever Roblox is unfocused. If you want to farm completely in the background while using your PC for other tasks, run Roblox inside a virtual machine (Hyper-V, VirtualBox, or VMware).
+- **Disclaimer:** This project is an external accessibility/automation macro built strictly for educational and personal use. It does not read, modify, or inject into Roblox process memory. Use responsibly and in accordance with the game's terms of service.
+
+---
+
+## License
+
+[MIT](LICENSE)
