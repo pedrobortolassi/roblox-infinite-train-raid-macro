@@ -21,6 +21,7 @@ It automates melee attacks, cooldown-aware `Z` / `X` / `C` skills, cutscene skip
   - **Per-Monitor DPI Awareness** (`SetProcessDpiAwareness`) + Roblox client-area relative coordinates (`GetClientRect` + `ClientToScreen`) so clicks stay accurate across any screen resolution, scaling percentage, or windowed/fullscreen mode.
   - Sends a `1px` relative mouse hover wiggle before clicking so Roblox UI buttons (**SKIP** and **REPLAY**) reliably register hover and click events.
 - **Smart Visual State Detection**
+  - **Final Boss Clash QTE (`CLICK! CLICK! CLICK!`):** Detects the white/pink boss clash bar and immediately switches to rapid-fire clicking (~25+ clicks/sec) until the clash ends.
   - **Cutscene Skip:** Detects the black letterbox bar and bottom-right `SKIP` button and skips automatically.
   - **End-of-Raid Replay:** Detects the green `REPLAY` button on the `HARD RAID CLEARED IN` screen, increments the raid counter, and clicks `REPLAY`.
 - **Roblox-Only Focus Safety Guard**

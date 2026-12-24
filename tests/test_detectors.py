@@ -56,6 +56,17 @@ class TestStateDetectors(unittest.TestCase):
         self.assertFalse(macro.is_skill_on_cooldown(img, macro.SKILL_SLOTS["Z"]))
         self.assertTrue(macro.is_skill_on_cooldown(img, macro.SKILL_SLOTS["C"]))
 
+    def test_detect_boss_clash_qte_positive(self):
+        img = self._make_canvas(bg=(10, 15, 25))
+        draw = ImageDraw.Draw(img)
+        w, h = img.size
+        # Left side white/ice-blue bar, right side hot-pink bar
+        draw.rectangle([int(w * 0.16), int(h * 0.76), int(w * 0.60), int(h * 0.815)], fill=(235, 240, 250))
+        draw.rectangle([int(w * 0.60), int(h * 0.76), int(w * 0.80), int(h * 0.815)], fill=(245, 95, 165))
+        self.assertTrue(macro.detect_boss_clash_qte(img))
+        self.assertFalse(macro.detect_replay_screen(img))
+        self.assertFalse(macro.detect_cutscene_skip(img))
+
     def test_parse_rarity_value(self):
         val, label = macro.parse_rarity_value("1 IN 47478")
         self.assertEqual(val, 47478)

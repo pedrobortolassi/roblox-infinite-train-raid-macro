@@ -332,6 +332,19 @@ def is_skill_on_cooldown(img, slot_box):
     return (dark / total) > 0.45 and (white / total) > 0.05 and (mid / total) < 0.20
 
 
+def detect_boss_clash_qte(img):
+    """Detect the final boss 'CLICK! CLICK! CLICK!' QTE clash bar (white + hot-pink bar)."""
+    w, h = img.size
+    crop = img.crop((int(w * 0.18), int(h * 0.765), max(int(w * 0.18) + 1, int(w * 0.79)), max(int(h * 0.765) + 1, int(h * 0.810))))
+    pixels = _get_pixels(crop)
+    if not pixels:
+        return False
+    total = len(pixels)
+    white = sum(1 for r, g, b in pixels if r > 215 and g > 220 and b > 225)
+    pink = sum(1 for r, g, b in pixels if r > 215 and g < 140 and b > 120)
+    return ((white + pink) / total) > 0.65 and (white / total) > 0.02 and (pink / total) > 0.02
+
+
 def detect_replay_screen(img):
     """Detect the bright green REPLAY button on the 'HARD RAID CLEARED IN' screen."""
     r, g, b = avg_rgb(img, 0.75, 0.92, 0.88, 0.97)
@@ -866,7 +879,20 @@ class RobloxMacroApp:
                 time.sleep(0.15)
                 continue
 
-            # 1. End-of-raid screen -> Click REPLAY
+            # 1. Final Boss QTE Clash ("CLICK! CLICK! CLICK!") -> Rapid click burst
+            if detect_boss_clash_qte(img):
+                self.status_text = "BOSS CLASH -> RAPID CLICK!"
+                cx = left + int(w * REL_CENTER_ATTACK[0])
+                cy = top + int(h * REL_CENTER_ATTACK[1])
+                user32.SetCursorPos(cx, cy)
+                for _ in range(8):
+                    if not self.running or self.stop_program:
+                        break
+                    left_click(0.015)
+                    time.sleep(0.02)
+                continue
+
+            # 2. End-of-raid screen -> Click REPLAY
             if detect_replay_screen(img):
                 self.status_text = "RAID CLEARED -> REPLAY"
                 if not self.was_replay_screen:
@@ -952,6 +978,7 @@ class RobloxMacroApp:
         color_map = {
             "STOPPED": "#3a3f4b",
             "IN COMBAT": "#16a34a",
+            "BOSS CLASH -> RAPID CLICK!": "#ec4899",
             "CUTSCENE -> SKIP": "#eab308",
             "RAID CLEARED -> REPLAY": "#2563eb",
             "PAUSED (unfocused)": "#d97706",
