@@ -9,17 +9,20 @@ It automates melee attacks, cooldown-aware `Z` / `X` / `C` skills, cutscene skip
 ## Features
 
 - **Live Dashboard UI (`tkinter`)**
-  - Real-time preview of the Roblox window, current detected state (`IN COMBAT`, `CUTSCENE -> SKIP`, `RAID CLEARED -> REPLAY`, `PAUSED`), raid counter, and live skill cooldown readouts.
-  - Scrollable **Recent Loot & Drops** panel displaying clickable cropped thumbnails of every end-of-raid `LOOT` summary and rare drop banner.
+  - Real-time preview of the Roblox window, current detected state (`IN COMBAT`, `CUTSCENE -> SKIP`, `RAID CLEARED -> REPLAY`, `PAUSED`), raid counter, and live `Z` / `X` / `C` cooldown badges.
+  - Text-only **Drop Log (Name & Rarity)** panel + dedicated **1M+ Rare Drop Screenshots** gallery.
+- **Visual Skill Cooldown Detection (`Z`, `X`, `C`)**
+  - Reads the in-game `BAT` HUD directly to detect when `Z`, `X`, or `ULT C` is on cooldown (`3s`, `8s`, `0%`, `82%` dark overlay + white timer ring) and only fires skills when visually ready.
+- **Smart Drop OCR & 1M+ Rarity Alerts**
+  - Uses built-in **Windows 10/11 OCR** (zero extra installs) to extract the item **name** and **rarity** (`1 IN ...`) from drop banners.
+  - Logs **only name and rarity** to `drops_log.txt` for normal drops.
+  - Saves a **screenshot** to `drops/` and fires an **audible + visual alert banner** **only** when a drop's rarity is **>= 1,000,000 (1M+)**.
 - **Reliable Roblox UI Clicking**
   - **Per-Monitor DPI Awareness** (`SetProcessDpiAwareness`) + Roblox client-area relative coordinates (`GetClientRect` + `ClientToScreen`) so clicks stay accurate across any screen resolution, scaling percentage, or windowed/fullscreen mode.
   - Sends a `1px` relative mouse hover wiggle before clicking so Roblox UI buttons (**SKIP** and **REPLAY**) reliably register hover and click events.
 - **Smart Visual State Detection**
   - **Cutscene Skip:** Detects the black letterbox bar and bottom-right `SKIP` button and skips automatically.
-  - **End-of-Raid Replay & Loot Capture:** Detects the green `REPLAY` button on the `HARD RAID CLEARED IN` screen, saves a cropped PNG of the `LOOT` bar, increments the raid counter, and clicks `REPLAY`.
-  - **Rare Drop Archiving:** Detects the dark rare-drop banner + glowing item card and saves a timestamped screenshot to `drops/` plus an entry in `drops_log.txt`.
-- **Configurable Skill Cooldowns (`Z`, `X`, `C`)**
-  - Set individual cooldown timers (in seconds) directly from the dashboard so skills are only triggered when ready.
+  - **End-of-Raid Replay:** Detects the green `REPLAY` button on the `HARD RAID CLEARED IN` screen, increments the raid counter, and clicks `REPLAY`.
 - **Roblox-Only Focus Safety Guard**
   - Automatically pauses all mouse/keyboard inputs the moment you `Alt+Tab` away from Roblox, preventing accidental clicks in other applications.
 
