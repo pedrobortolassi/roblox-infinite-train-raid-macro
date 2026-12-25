@@ -475,18 +475,29 @@ def ocr_scan_words(pil_img, upscale=1):
                 pass
 
 
-def find_text_center(img, target_text, min_y_ratio=0.0):
-    """Search the screen image for target_text (case-insensitive) and return its (cx, cy) pixel center."""
+def find_text_center(img, target_text, min_y_ratio=0.0, prefer_lowest=True):
+    """Search the screen image for target_text (case-insensitive) and return its (cx, cy) pixel center.
+
+    When multiple matches exist (e.g. 'AUTO REPLAY IN 4' above the green 'REPLAY' button),
+    prefer_lowest=True selects the lowest match on screen (the actual button).
+    """
     target = target_text.upper()
     h = img.size[1]
+    matches = []
     for word in ocr_scan_words(img, upscale=1):
         cleaned = re.sub(r"[^A-Z0-9]", "", word["text"].upper())
         if cleaned == target:
             cx = word["x"] + word["w"] // 2
             cy = word["y"] + word["h"] // 2
             if cy >= int(h * min_y_ratio):
-                return (cx, cy)
-    return None
+                matches.append((cx, cy, word["h"]))
+    if not matches:
+        return None
+    if prefer_lowest:
+        best = max(matches, key=lambda m: (m[1], m[2]))
+    else:
+        best = matches[0]
+    return (best[0], best[1])
 
 
 def find_skill_slots_from_hud(img):
