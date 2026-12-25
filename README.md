@@ -17,9 +17,9 @@ It automates melee attacks, cooldown-aware `Z` / `X` / `C` skills, cutscene skip
   - Uses built-in **Windows 10/11 OCR** (zero extra installs) to extract the item **name** and **rarity** (`1 IN ...`) from drop banners.
   - Logs **only name and rarity** to `drops_log.txt` for normal drops.
   - Saves a **screenshot** to `drops/` and fires an **audible + visual alert banner** **only** when a drop's rarity is **>= 1,000,000 (1M+)**.
-- **Reliable Roblox UI Clicking**
-  - **Per-Monitor DPI Awareness** (`SetProcessDpiAwareness`) + Roblox client-area relative coordinates (`GetClientRect` + `ClientToScreen`) so clicks stay accurate across any screen resolution, scaling percentage, or windowed/fullscreen mode.
-  - Sends a `1px` relative mouse hover wiggle before clicking so Roblox UI buttons (**SKIP** and **REPLAY**) reliably register hover and click events.
+- **Dynamic Screen Search (No Fixed Coordinates Needed)**
+  - Uses native **Windows OCR word bounding boxes** (`find_text_center`) to dynamically locate the exact pixel center of **`SKIP`** and **`REPLAY`** buttons on screen regardless of resolution or window size (with automatic relative fallback).
+  - **Per-Monitor DPI Awareness** (`SetProcessDpiAwareness`) + `1px` relative hover wiggle before clicking so Roblox UI buttons reliably register hover and click events.
 - **Smart Visual State Detection**
   - **Final Boss Clash QTE (`CLICK! CLICK! CLICK!`):** Detects the white/pink boss clash bar and immediately switches to rapid-fire clicking (~25+ clicks/sec) until the clash ends.
   - **Cutscene Skip:** Detects the black letterbox bar and bottom-right `SKIP` button and skips automatically.

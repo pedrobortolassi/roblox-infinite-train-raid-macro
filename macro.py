@@ -14,6 +14,7 @@ designed for Roblox Anime Raid / Infinite Train (Hard) gameplay:
 
 import ctypes
 import ctypes.wintypes as wintypes
+import json
 import os
 import re
 import subprocess
@@ -381,7 +382,7 @@ def detect_drop_banner(img):
 # ============================================================================
 # BUILT-IN WINDOWS OCR & RARITY PARSER (zero external installs)
 # ============================================================================
-_WIN_OCR_PS = r"""
+_WIN_OCR_WORDS_PS = r"""
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ImgPath = $env:OCR_IMG_PATH
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -402,19 +403,34 @@ $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Wind
 $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
 $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
 $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+$items = @()
 if ($engine) {
     $res = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
-    Write-Output $res.Text
+    foreach ($line in $res.Lines) {
+        foreach ($w in $line.Words) {
+            $r = $w.BoundingRect
+            $items += [PSCustomObject]@{
+                text = $w.Text
+                x = [int]$r.X
+                y = [int]$r.Y
+                w = [int]$r.Width
+                h = [int]$r.Height
+            }
+        }
+    }
 }
+ConvertTo-Json -InputObject $items -Compress
 """
 
 
-def ocr_image_windows(pil_img):
-    """Run native Windows 10/11 WinRT OCR on a PIL Image and return recognized text."""
-    # Upscale 2x + high-contrast grayscale improves stylized game font recognition
+def ocr_scan_words(pil_img, upscale=1):
+    """Run native Windows OCR and return a list of {'text', 'x', 'y', 'w', 'h'} in image pixels."""
     w, h = pil_img.size
-    prep = pil_img.resize((max(1, w * 2), max(1, h * 2)), Image.Resampling.LANCZOS)
-    prep = ImageOps.autocontrast(prep.convert("L"))
+    if upscale > 1:
+        prep = pil_img.resize((max(1, w * upscale), max(1, h * upscale)), Image.Resampling.LANCZOS)
+        prep = ImageOps.autocontrast(prep.convert("L"))
+    else:
+        prep = pil_img
 
     tmp_path = None
     try:
@@ -425,7 +441,7 @@ def ocr_image_windows(pil_img):
         env = os.environ.copy()
         env["OCR_IMG_PATH"] = tmp_path
         proc = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", _WIN_OCR_PS],
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", _WIN_OCR_WORDS_PS],
             capture_output=True,
             encoding="utf-8",
             errors="replace",
@@ -433,15 +449,75 @@ def ocr_image_windows(pil_img):
             env=env,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
-        return proc.stdout.strip()
+        raw = proc.stdout.strip()
+        if not raw:
+            return []
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            data = [data]
+        results = []
+        for item in data:
+            results.append({
+                "text": str(item.get("text", "")),
+                "x": int(item.get("x", 0) / upscale),
+                "y": int(item.get("y", 0) / upscale),
+                "w": max(1, int(item.get("w", 1) / upscale)),
+                "h": max(1, int(item.get("h", 1) / upscale)),
+            })
+        return results
     except Exception:
-        return ""
+        return []
     finally:
         if tmp_path and os.path.exists(tmp_path):
             try:
                 os.remove(tmp_path)
             except OSError:
                 pass
+
+
+def find_text_center(img, target_text, min_y_ratio=0.0):
+    """Search the screen image for target_text (case-insensitive) and return its (cx, cy) pixel center."""
+    target = target_text.upper()
+    h = img.size[1]
+    for word in ocr_scan_words(img, upscale=1):
+        cleaned = re.sub(r"[^A-Z0-9]", "", word["text"].upper())
+        if cleaned == target:
+            cx = word["x"] + word["w"] // 2
+            cy = word["y"] + word["h"] // 2
+            if cy >= int(h * min_y_ratio):
+                return (cx, cy)
+    return None
+
+
+def find_skill_slots_from_hud(img):
+    """Dynamically locate Z, X, and C skill slot boxes above the HUD key labels."""
+    w, h = img.size
+    # Only inspect the bottom-right HUD quadrant for speed and accuracy
+    ox, oy = int(w * 0.72), int(h * 0.78)
+    hud_crop = img.crop((ox, oy, w, h))
+    words = ocr_scan_words(hud_crop, upscale=2)
+
+    found = {}
+    for word in words:
+        key = re.sub(r"[^A-Z]", "", word["text"].upper())
+        if key in ("Z", "X", "C"):
+            cx = ox + word["x"] + word["w"] // 2
+            cy = oy + word["y"] + word["h"] // 2
+            # Skill icon box sits directly above the key badge
+            box_w = int(w * 0.05)
+            box_h = int(h * 0.08)
+            x1 = max(0, cx - box_w // 2) / w
+            x2 = min(w, cx + box_w // 2) / w
+            y2 = max(0, cy - int(h * 0.02)) / h
+            y1 = max(0, y2 - box_h / h)
+            found[key] = (x1, y1, x2, y2)
+    return found
+
+
+def ocr_image_windows(pil_img):
+    """Run native Windows 10/11 WinRT OCR on a PIL Image and return recognized text."""
+    words = ocr_scan_words(pil_img, upscale=2)
+    return " ".join(w["text"] for w in words).strip()
 
 
 def parse_rarity_value(text):
@@ -524,7 +600,9 @@ class RobloxMacroApp:
         self.rel_skip = REL_SKIP_BTN
         self.rel_replay = REL_REPLAY_BTN
 
-        # Visual cooldown state for each skill
+        # Visual cooldown state & dynamically discovered HUD boxes
+        self.skill_slots = dict(SKILL_SLOTS)
+        self.hud_calibrated = False
         self.skill_on_cd = {"Z": False, "X": False, "C": False}
         self.last_skill_press = {"Z": 0.0, "X": 0.0, "C": 0.0}
 
@@ -892,7 +970,7 @@ class RobloxMacroApp:
                     time.sleep(0.02)
                 continue
 
-            # 2. End-of-raid screen -> Click REPLAY
+            # 2. End-of-raid screen -> Locate REPLAY text dynamically & click
             if detect_replay_screen(img):
                 self.status_text = "RAID CLEARED -> REPLAY"
                 if not self.was_replay_screen:
@@ -901,26 +979,32 @@ class RobloxMacroApp:
                     self.was_replay_screen = True
 
                 if self.auto_replay_var.get() and (now - self.last_replay_click) >= 1.5:
-                    rx = left + int(w * self.rel_replay[0])
-                    ry = top + int(h * self.rel_replay[1])
+                    pos = find_text_center(img, "REPLAY", min_y_ratio=0.75)
+                    if pos:
+                        rx, ry = left + pos[0], top + pos[1]
+                    else:
+                        rx, ry = left + int(w * self.rel_replay[0]), top + int(h * self.rel_replay[1])
                     click_ui_button(rx, ry, clicks=2)
                     self.last_replay_click = now
-                    self.log("Clicked REPLAY.")
+                    self.log(f"Clicked REPLAY at ({rx}, {ry}).")
                 time.sleep(0.3)
                 continue
             else:
                 self.was_replay_screen = False
 
-            # 2. Cutscene -> Click SKIP
+            # 3. Cutscene -> Locate SKIP text dynamically & click
             if self.auto_skip_var.get() and detect_cutscene_skip(img):
                 self.status_text = "CUTSCENE -> SKIP"
-                sx = left + int(w * self.rel_skip[0])
-                sy = top + int(h * self.rel_skip[1])
+                pos = find_text_center(img, "SKIP", min_y_ratio=0.75)
+                if pos:
+                    sx, sy = left + pos[0], top + pos[1]
+                else:
+                    sx, sy = left + int(w * self.rel_skip[0]), top + int(h * self.rel_skip[1])
                 click_ui_button(sx, sy, clicks=2)
                 time.sleep(0.35)
                 continue
 
-            # 3. Drop banner -> OCR Name + Rarity (screenshot + alert ONLY if >= 1M)
+            # 4. Drop banner -> OCR Name + Rarity (screenshot + alert ONLY if >= 1M)
             if detect_drop_banner(img):
                 if not self.was_drop_banner:
                     self.handle_drop_capture(img=img, manual=False)
@@ -928,10 +1012,17 @@ class RobloxMacroApp:
             else:
                 self.was_drop_banner = False
 
-            # 4. Combat: Visually detect cooldowns on Z, X, C before pressing
+            # 5. Combat: Auto-discover Z/X/C HUD slots once, then detect cooldowns visually
             self.status_text = "IN COMBAT"
+            if not self.hud_calibrated:
+                discovered = find_skill_slots_from_hud(img)
+                if len(discovered) >= 2:
+                    self.skill_slots.update(discovered)
+                    self.hud_calibrated = True
+                    self.log(f"Auto-located HUD skills: {sorted(discovered.keys())}")
+
             for key in ("Z", "X", "C"):
-                on_cd = is_skill_on_cooldown(img, SKILL_SLOTS[key])
+                on_cd = is_skill_on_cooldown(img, self.skill_slots[key])
                 self.skill_on_cd[key] = on_cd
                 if not on_cd and (now - self.last_skill_press[key]) >= 0.8:
                     press_key(SKILL_SCANCODES[key])
